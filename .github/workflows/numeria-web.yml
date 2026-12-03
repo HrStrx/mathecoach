@@ -1,0 +1,107 @@
+name: Numeria Godot Web automatisch bauen
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'numeria-source/**'
+      - '.github/workflows/numeria-web.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: numeria-godot-build
+  cancel-in-progress: true
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Repository laden
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+
+      - name: Godot und passende Exportvorlagen herunterladen
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="4.5.1"
+          BASE="https://github.com/godotengine/godot-builds/releases/download/${VERSION}-stable"
+          curl -fL --retry 3 "${BASE}/Godot_v${VERSION}-stable_linux.x86_64.zip" -o /tmp/godot.zip
+          mkdir -p /tmp/godot
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          sudo install -m 755 "/tmp/godot/Godot_v${VERSION}-stable_linux.x86_64" /usr/local/bin/godot
+          curl -fL --retry 3 "${BASE}/Godot_v${VERSION}-stable_export_templates.tpz" -o /tmp/export.tpz
+          unzip -q /tmp/export.tpz -d /tmp/godot-templates
+          TEMPLATE_DIR="$HOME/.local/share/godot/export_templates/${VERSION}.stable"
+          mkdir -p "$TEMPLATE_DIR"
+          cp -a /tmp/godot-templates/templates/. "$TEMPLATE_DIR/"
+          echo "Godot: $(godot --version)"
+          echo "Installierte Single-Thread-Webvorlagen:"
+          ls -lh "$TEMPLATE_DIR/web_nothreads_debug.zip" "$TEMPLATE_DIR/web_nothreads_release.zip"
+          echo "TEMPLATE_DIR=$TEMPLATE_DIR" >> "$GITHUB_ENV"
+
+      - name: Webexport-Konfiguration prüfen und reparieren
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f numeria-source/project.godot
+          test -f numeria-source/export_presets.cfg
+          python3 - <<'PY'
+                    from pathlib import Path
+                    import os
+                    p = Path('numeria-source/export_presets.cfg')
+                    s = p.read_text(encoding='utf-8')
+                    if 'name="Web"' not in s or 'platform="Web"' not in s:
+                        raise SystemExit('FEHLER: Web-Exportpreset nicht gefunden.')
+                    d = Path(os.environ['TEMPLATE_DIR'])
+                    release = d / 'web_nothreads_release.zip'
+                    debug = d / 'web_nothreads_debug.zip'
+                    if not release.is_file() or not debug.is_file():
+                        raise SystemExit('FEHLER: Web-Exportvorlagen fehlen.')
+                    lines = s.splitlines()
+                    for i, line in enumerate(lines):
+                        if line.startswith('custom_template/debug='):
+                            lines[i] = f'custom_template/debug="{debug}"'
+                        if line.startswith('custom_template/release='):
+                            lines[i] = f'custom_template/release="{release}"'
+                        if line.startswith('variant/thread_support='):
+                            lines[i] = 'variant/thread_support=false'
+                    p.write_text('\n'.join(lines) + '\n', encoding='utf-8')
+                    print('Preset Web: vorhanden. Webvorlagen: explizit zugeordnet.')
+          PY
+
+      - name: Ressourcen importieren
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot --headless --path numeria-source --editor --import --quit
+
+      - name: Browserfassung erzeugen
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p numeria-godot
+          godot --headless --verbose --path numeria-source --export-release "Web" "$GITHUB_WORKSPACE/numeria-godot/index.html"
+          test -s numeria-godot/index.html
+          test -n "$(find numeria-godot -name '*.wasm' -print -quit)"
+          test -n "$(find numeria-godot -name '*.pck' -print -quit)"
+          echo "Export erfolgreich:"
+          ls -lh numeria-godot/
+
+      - name: Browserdateien auf main veröffentlichen
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f numeria-godot/
+          if git diff --cached --quiet; then
+            echo "Kein neuer Export."
+          else
+            git commit -m "Numeria-Webversion aktualisieren [skip ci]"
+            git push origin HEAD:main
+          fi
