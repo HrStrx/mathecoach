@@ -1,0 +1,21 @@
+config_version=5
+
+[application]
+config/name="Die Chroniken von Numeria – Dorf der Koordinaten"
+config/icon="res://assets/icon.png"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.3", "GL Compatibility")
+
+[display]
+window/size/viewport_width=1100
+window/size/viewport_height=690
+window/stretch/mode="canvas_items"
+window/handheld/orientation=1
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/default_filters/use_nearest_mipmap_filter=false
+
+[input]
+interact={"deadzone":0.5,"events":[Object(InputEventKey,"physical_keycode":69)]}
