@@ -1,3 +1,6 @@
+
+    
+  
 name: Numeria Godot Web automatisch bauen
 
 on:
@@ -51,27 +54,28 @@ jobs:
           test -f numeria-source/project.godot
           test -f numeria-source/export_presets.cfg
           python3 - <<'PY'
-                    from pathlib import Path
-                    import os
-                    p = Path('numeria-source/export_presets.cfg')
-                    s = p.read_text(encoding='utf-8')
-                    if 'name="Web"' not in s or 'platform="Web"' not in s:
-                        raise SystemExit('FEHLER: Web-Exportpreset nicht gefunden.')
-                    d = Path(os.environ['TEMPLATE_DIR'])
-                    release = d / 'web_nothreads_release.zip'
-                    debug = d / 'web_nothreads_debug.zip'
-                    if not release.is_file() or not debug.is_file():
-                        raise SystemExit('FEHLER: Web-Exportvorlagen fehlen.')
-                    lines = s.splitlines()
-                    for i, line in enumerate(lines):
-                        if line.startswith('custom_template/debug='):
-                            lines[i] = f'custom_template/debug="{debug}"'
-                        if line.startswith('custom_template/release='):
-                            lines[i] = f'custom_template/release="{release}"'
-                        if line.startswith('variant/thread_support='):
-                            lines[i] = 'variant/thread_support=false'
-                    p.write_text('\n'.join(lines) + '\n', encoding='utf-8')
-                    print('Preset Web: vorhanden. Webvorlagen: explizit zugeordnet.')
+          from pathlib import Path
+          import os
+
+          p = Path('numeria-source/export_presets.cfg')
+          s = p.read_text(encoding='utf-8')
+          if 'name="Web"' not in s or 'platform="Web"' not in s:
+              raise SystemExit('FEHLER: Web-Exportpreset nicht gefunden.')
+          d = Path(os.environ['TEMPLATE_DIR'])
+          release = d / 'web_nothreads_release.zip'
+          debug = d / 'web_nothreads_debug.zip'
+          if not release.is_file() or not debug.is_file():
+              raise SystemExit('FEHLER: Web-Exportvorlagen fehlen.')
+          lines = s.splitlines()
+          for i, line in enumerate(lines):
+              if line.startswith('custom_template/debug='):
+                  lines[i] = f'custom_template/debug="{debug}"'
+              if line.startswith('custom_template/release='):
+                  lines[i] = f'custom_template/release="{release}"'
+              if line.startswith('variant/thread_support='):
+                  lines[i] = 'variant/thread_support=false'
+          p.write_text('\n'.join(lines) + '\n', encoding='utf-8')
+          print('Preset Web: vorhanden. Webvorlagen: explizit zugeordnet.')
           PY
 
       - name: Ressourcen importieren
@@ -105,3 +109,4 @@ jobs:
             git commit -m "Numeria-Webversion aktualisieren [skip ci]"
             git push origin HEAD:main
           fi
+
