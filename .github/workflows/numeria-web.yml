@@ -84,29 +84,17 @@ jobs:
           set -euo pipefail
           godot --headless --path numeria-source --editor --import --quit
 
-      - name: Browserfassung erzeugen
+      - name: Spielstart und GDScript diagnostizieren
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p numeria-godot
-          godot --headless --verbose --path numeria-source --export-release "Web" "$GITHUB_WORKSPACE/numeria-godot/index.html"
-          test -s numeria-godot/index.html
-          test -n "$(find numeria-godot -name '*.wasm' -print -quit)"
-          test -n "$(find numeria-godot -name '*.pck' -print -quit)"
-          echo "Export erfolgreich:"
-          ls -lh numeria-godot/
-
-      - name: Browserdateien auf main veröffentlichen
-        shell: bash
-        run: |
-          set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f numeria-godot/
-          if git diff --cached --quiet; then
-            echo "Kein neuer Export."
-          else
-            git commit -m "Numeria-Webversion aktualisieren [skip ci]"
-            git push origin HEAD:main
-          fi
+          echo "Starte Numeria kurz im Godot-Headless-Modus, um Skriptfehler zu erfassen."
+          set +e
+          timeout 25s godot --headless --path numeria-source --quit-after 4 > /tmp/numeria-runtime.log 2>&1
+          result=$?
+          set -e
+          cat /tmp/numeria-runtime.log
+          if grep -Ei 'SCRIPT ERROR|Parse Error|Failed to load script|Invalid call|Cannot find member|Identifier .* not declared|Cannot infer the type|Error at \(' /tmp/numeria-runtime.log; then
+            echo '::error::Godot meldet Fehler beim Laden oder Starten des Spiels. Bitte die Meldungen oben teilen.'
+            exit 1
 
