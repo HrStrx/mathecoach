@@ -80,7 +80,7 @@ func _process(_delta: float) -> void:
 
 func _layout() -> void:
 	if world == null: return
-	var s := min(size.x/1100.0, size.y/690.0)
+	var s: float = minf(size.x / 1100.0, size.y / 690.0)
 	world.scale = Vector2(s,s)
 	world.position = (size - Vector2(1100,690)*s)/2.0
 	if quest_hud != null:
@@ -365,7 +365,7 @@ func open_rune(index: int) -> void:
 		var did := diff
 		var key := "r%d_d%d" % [index,diff]
 		var done := int(state["repeats"].get(key,0))
-		var label_text := ["LEICHT · 18 Punkte","MITTEL · 32 Punkte","SCHWER · 55 Punkte"][diff]
+		var label_text: String = ["LEICHT · 18 Punkte", "MITTEL · 32 Punkte", "SCHWER · 55 Punkte"][diff]
 		v.add_child(_button(label_text + "   (" + str(min(done,3)) + "/3 belohnt)",func():start_problem(did),diff==0))
 	v.add_child(_text("Jede Stufe bringt dreimal Punkte; danach kannst du beliebig weiter üben.",16))
 	v.add_child(_button("Zurück",_close_overlay))
